@@ -468,6 +468,84 @@ def test_sibling_duplications_follow_species_tree(sibling_dups_ham):
             hog = hog.parent
 
 
+####
+# Lineages of one HOG that meet at a level as separate genes, with no duplication between them
+# (issue #39). Species tree: ((X,(Y,Z)B)A,W)R; families F1-F5 are inconsistent, OK1/OK2 aren't.
+def _missing_duplication_paths():
+    data = os.path.join(os.path.dirname(__file__), 'data')
+    return os.path.join(data, 'missing_duplication.nwk'), os.path.join(data, 'missing_duplication.orthoxml')
+
+
+@pytest.fixture(scope="module")
+def missing_duplication_conflicts():
+    tree, xml = _missing_duplication_paths()
+    with pytest.raises(TaxonomicConflictError) as exc:
+        ham.Ham(tree_file=tree, hog_file=xml, tree_format="newick", use_internal_name=True)
+    return {c.family_id: c for c in exc.value.conflicts}
+
+
+def test_missing_duplication_reported_once_per_inconsistent_family(missing_duplication_conflicts):
+    assert sorted(missing_duplication_conflicts) == ["F1", "F2", "F3", "F4", "F5"]
+    for conflict in missing_duplication_conflicts.values():
+        assert conflict.kind == "missing_duplication"
+        assert conflict.claim_property == "nesting"
+        assert conflict.claim_value == "R"
+
+
+@pytest.mark.parametrize("family, level, lineages", [
+    # paralogGroup(X1,X2) + a group explicitly at A: the main example of issue #39
+    ("F1", "A", {"paralogGroup(F1X1, F1X2)", "<no id>"}),
+    ("F2", "A", {"F2X1", "<no id>"}),        # group at A + bare X gene passing through A
+    ("F3", "A", {"<no id>"}),                # group (X,Y) inferred at A + group (Y,Z) at B
+    ("F4", "X", {"paralogGroup(F4X1, F4X2)", "F4X3"}),
+    ("F5", "X", {"F5X1", "F5X2"}),
+])
+def test_missing_duplication_names_level_and_lineages(missing_duplication_conflicts, family, level, lineages):
+    conflict = missing_duplication_conflicts[family]
+    assert conflict.resolved_level == level
+    assert len(conflict.offending_members) == 2
+    assert {label for label, species, detail in conflict.offending_members} == lineages
+    assert [label for label, species in conflict.sibling_members] == [f"{family}W1"]
+
+
+def test_missing_duplication_message_explains_choice(missing_duplication_conflicts):
+    from pyham.parsers import format_taxonomic_conflicts
+    text = format_taxonomic_conflicts([missing_duplication_conflicts["F1"]])
+    assert 'meet at level "A" without a duplication' in text
+    assert "paralogGroup(F1X1, F1X2) (X) a duplication right below \"A\"" in text
+    assert "<no id> (Y, Z) is itself at \"A\"" in text
+    assert "should be in a paralogGroup" in text
+
+
+def test_missing_duplication_fail_fast_stops_at_first_family():
+    tree, xml = _missing_duplication_paths()
+    with pytest.raises(TaxonomicConflictError) as exc:
+        ham.Ham(tree_file=tree, hog_file=xml, tree_format="newick", use_internal_name=True, fail_fast=True)
+    assert [c.family_id for c in exc.value.conflicts] == ["F1"]
+
+
+def test_missing_duplication_listed_by_validate_input():
+    from pyham.validation import validate_input
+    tree, xml = _missing_duplication_paths()
+    with open(tree) as fh:
+        report = validate_input(fh.read(), xml, use_internal_name=True)
+    [issue] = [i for i in report.issues if i.code == "taxonomic-conflicts"]
+    assert sorted(c.family_id for c in issue.data["conflicts"]) == ["F1", "F2", "F3", "F4", "F5"]
+    assert report.stats["families_built"] == 2
+
+
+def test_consistent_lineages_through_same_level_still_build():
+    tree, xml = _missing_duplication_paths()
+    only_consistent = ham.ParserFilter()
+    only_consistent.add_hogs_via_hogId(["OK1", "OK2"])
+    h = ham.Ham(tree_file=tree, hog_file=xml, tree_format="newick", use_internal_name=True,
+                filter_object=only_consistent)
+    for fam in ("OK1", "OK2"):
+        [a_hog] = [g for g in h.get_ancestral_genome_by_name("A").genes if g.get_top_level_hog().hog_id == fam]
+        assert sorted(c.genome.name for c in a_hog.children) == ["B", "X", "X"]
+        assert len(a_hog.duplications) == 1
+
+
 class PyHAMInitWithDifferentTaxonomyTests(unittest.TestCase):
     def setUp(self):
         self.nwk_path = os.path.join(os.path.dirname(__file__), './data/tomato.nwk')

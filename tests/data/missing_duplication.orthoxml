@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- species tree: missing_duplication.nwk = ((X,(Y,Z)B)A,W)R;
+     F1-F5: lineages meet as separate genes at one level without a duplication (issue #39).
+     OK1, OK2: consistent counterparts that must still load. -->
+<orthoXML xmlns="http://orthoXML.org/2011/" version="0.3" origin="test" originVersion="0.1">
+  <species name="W" NCBITaxId="1"><database name="d" version="1"><genes>
+    <gene id="1" protId="F1W1"/>
+    <gene id="2" protId="F2W1"/>
+    <gene id="3" protId="F3W1"/>
+    <gene id="4" protId="F4W1"/>
+    <gene id="5" protId="F5W1"/>
+    <gene id="6" protId="OK1W1"/>
+    <gene id="7" protId="OK2W1"/>
+  </genes></database></species>
+  <species name="X" NCBITaxId="2"><database name="d" version="1"><genes>
+    <gene id="8" protId="F1X1"/>
+    <gene id="9" protId="F1X2"/>
+    <gene id="10" protId="F2X1"/>
+    <gene id="11" protId="F3X1"/>
+    <gene id="12" protId="F4X3"/>
+    <gene id="13" protId="F4X1"/>
+    <gene id="14" protId="F4X2"/>
+    <gene id="15" protId="F5X1"/>
+    <gene id="16" protId="F5X2"/>
+    <gene id="17" protId="OK1X1"/>
+    <gene id="18" protId="OK1X2"/>
+    <gene id="19" protId="OK2X1"/>
+    <gene id="20" protId="OK2X2"/>
+  </genes></database></species>
+  <species name="Y" NCBITaxId="3"><database name="d" version="1"><genes>
+    <gene id="21" protId="F1Y1"/>
+    <gene id="22" protId="F2Y1"/>
+    <gene id="23" protId="F3Y1"/>
+    <gene id="24" protId="F3Y2"/>
+    <gene id="25" protId="OK1Y1"/>
+    <gene id="26" protId="OK2Y1"/>
+  </genes></database></species>
+  <species name="Z" NCBITaxId="4"><database name="d" version="1"><genes>
+    <gene id="27" protId="F1Z1"/>
+    <gene id="28" protId="F2Z1"/>
+    <gene id="29" protId="F3Z1"/>
+    <gene id="30" protId="OK1Z1"/>
+    <gene id="31" protId="OK2Z1"/>
+  </genes></database></species>
+  <groups>
+    <orthologGroup id="F1"><geneRef id="1"/><paralogGroup><geneRef id="8"/><geneRef id="9"/></paralogGroup><orthologGroup><property name="TaxRange" value="A"/><geneRef id="21"/><geneRef id="27"/></orthologGroup></orthologGroup>
+    <orthologGroup id="F2"><geneRef id="2"/><geneRef id="10"/><orthologGroup><property name="TaxRange" value="A"/><geneRef id="22"/><geneRef id="28"/></orthologGroup></orthologGroup>
+    <orthologGroup id="F3"><geneRef id="3"/><orthologGroup><geneRef id="11"/><geneRef id="23"/></orthologGroup><orthologGroup><geneRef id="24"/><geneRef id="29"/></orthologGroup></orthologGroup>
+    <orthologGroup id="F4"><geneRef id="4"/><geneRef id="12"/><paralogGroup><geneRef id="13"/><geneRef id="14"/></paralogGroup></orthologGroup>
+    <orthologGroup id="F5"><geneRef id="5"/><geneRef id="15"/><geneRef id="16"/></orthologGroup>
+    <orthologGroup id="OK1"><geneRef id="6"/><paralogGroup><geneRef id="17"/><geneRef id="18"/></paralogGroup><orthologGroup><geneRef id="25"/><geneRef id="30"/></orthologGroup></orthologGroup>
+    <orthologGroup id="OK2"><geneRef id="7"/><orthologGroup><property name="TaxRange" value="A"/><geneRef id="26"/><geneRef id="31"/><paralogGroup><geneRef id="19"/><geneRef id="20"/></paralogGroup></orthologGroup></orthologGroup>
+  </groups>
+</orthoXML>
