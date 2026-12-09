@@ -365,6 +365,8 @@ def test_paralog_group_zero_depth_branches_get_loft_only_labels():
     assert len(set(labels.values())) == 3, "each sibling branch should get its own label"
     for label in labels.values():
         assert '_' not in label, "a zero-depth branch label should not carry a taxid suffix"
+        # a full LOFT id like a real LOFT="HOG:1074943.1a.1a" geneRef attribute, not a bare dot-chain
+        assert label.startswith("HOG:0000001."), f"label {label} lacks the family prefix"
 
 
 def test_nested_duplication_without_ids_has_no_collisions():
@@ -401,6 +403,69 @@ def test_nested_duplication_fresh_index_avoids_real_sibling_index():
     for label in labels:
         idx = int(label.split('.')[1].rstrip('abcdefghijklmnopqrstuvwxyz'))
         assert idx != 5, "a freshly-minted index must not collide with the real sibling index 5"
+
+
+####
+# Sibling duplications and lineages that pass through the same level below their parent
+# HOG must share one HOG at that level -- no duplication separates them there.
+# Species tree: ((X,(Y,Z)B)A,W)R; every family is a single HOG at R.
+@pytest.fixture(scope="module")
+def sibling_dups_ham():
+    data = os.path.join(os.path.dirname(__file__), 'data')
+    return ham.Ham(tree_file=os.path.join(data, 'sibling_duplications.nwk'),
+                   hog_file=os.path.join(data, 'sibling_duplications.orthoxml'),
+                   tree_format="newick", use_internal_name=True)
+
+
+def _family_hogs_at(h, fam, level):
+    return [g for g in h.get_ancestral_genome_by_name(level).genes if g.get_top_level_hog().hog_id == fam]
+
+
+def _sole_hog_at(h, fam, level):
+    hogs = _family_hogs_at(h, fam, level)
+    assert len(hogs) == 1, f"{fam} should have exactly one HOG at {level}, got {len(hogs)}"
+    return hogs[0]
+
+
+def test_sibling_duplications_with_same_mrca_share_one_hog(sibling_dups_ham):
+    # paralogGroup(X1, X2) and paralogGroup(HOG_B, HOG_B) both duplicate right below A
+    a_hog = _sole_hog_at(sibling_dups_ham, "F1", "A")
+    assert len(a_hog.duplications) == 2
+    assert {frozenset(c.genome.name for c in d.children) for d in a_hog.duplications} == {
+        frozenset({"X"}), frozenset({"B"})}
+    assert len(_family_hogs_at(sibling_dups_ham, "F1", "B")) == 2
+
+
+def test_duplication_mrca_hog_shared_with_ortholog_lineage(sibling_dups_ham):
+    # paralogGroup(X1, X2) duplicates below A; the plain HOG at B also passes through A
+    a_hog = _sole_hog_at(sibling_dups_ham, "F2", "A")
+    assert sorted(c.genome.name for c in a_hog.children) == ["B", "X", "X"]
+
+
+def test_duplication_copies_missing_same_level_stay_separate(sibling_dups_ham):
+    # paralogGroup(Y1, Z1): duplication on the branch A->B, so B holds two copies
+    a_hog = _sole_hog_at(sibling_dups_ham, "F3", "A")
+    b_hogs = _family_hogs_at(sibling_dups_ham, "F3", "B")
+    assert len(b_hogs) == 2
+    assert len(a_hog.duplications) == 1
+    assert set(a_hog.duplications[0].children) == set(b_hogs)
+    assert sorted(c.genome.name for c in a_hog.children) == ["B", "B", "X"]
+
+
+def test_duplications_at_nested_mrcas_share_ancestral_hog(sibling_dups_ham):
+    # paralogGroup(X1, X2) duplicates below A, paralogGroup(Y1, Y2) below B
+    a_hog = _sole_hog_at(sibling_dups_ham, "F4", "A")
+    b_hog = _sole_hog_at(sibling_dups_ham, "F4", "B")
+    assert b_hog.parent is a_hog
+    assert len(b_hog.duplications) == 1
+
+
+def test_sibling_duplications_follow_species_tree(sibling_dups_ham):
+    for gene in sibling_dups_ham.get_list_extant_genes():
+        hog = gene
+        while hog.parent:
+            assert hog.genome.taxon.up == hog.parent.genome.taxon
+            hog = hog.parent
 
 
 class PyHAMInitWithDifferentTaxonomyTests(unittest.TestCase):
