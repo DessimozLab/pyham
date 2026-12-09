@@ -402,8 +402,21 @@ class OrthoXMLParser:
             # any ancestor on the path back to `parent` necessarily share this one too.
             groups[missing[-1]].append(child)
 
+        # A HOG that pyham inserted earlier directly below `parent` (e.g. the MRCA HOG of
+        # a younger duplication) is part of parent's own lineage, not a copy of it: any
+        # other child passing through the same taxon belongs to that same ancestral gene.
+        existing = {c.genome.taxon: c for c in parent.children
+                    if isinstance(c, abstractgene.HOG) and hasattr(c, "_missing_in_xml")
+                    and not c.arose_by_duplication and c not in change}
+
         for tax_node, group_children in groups.items():
-            if len(group_children) == 1:
+            if tax_node in existing:
+                shared_hog = existing[tax_node]
+                for child in group_children:
+                    parent.remove_child(child)
+                    shared_hog.add_child(child)
+                self._resolve_missing_levels(shared_hog, group_children)
+            elif len(group_children) == 1:
                 self._create_missing_hogs(group_children[0], parent)
             else:
                 shared_genome = self.taxonomy.get_genome_from_taxnode(tax_node)
@@ -416,6 +429,25 @@ class OrthoXMLParser:
                     parent.remove_child(child)
                     shared_hog.add_child(child)
                 self._resolve_missing_levels(shared_hog, group_children)
+
+    def _attach_duplication(self, parent_hog: abstractgene.HOG, duplication, children: list):
+        """Make `parent_hog` (at the duplication's MRCA level) the parent of `duplication`,
+        and fill the missing levels between it and each copy in `children` (its direct
+        children). Each copy gets its own lineage of missing HOGs: the copies are distinct
+        genes from the duplication onwards, so they never share an inserted HOG, even when
+        they are missing the same level."""
+        duplication.set_parent(parent_hog)
+
+        # give any duplication branch lacking its own real id a proper,
+        # distinguishing LOFT segment before filling any remaining gaps
+        wrapped = self._assign_duplication_branch_ids(parent_hog, duplication, children)
+
+        for child in children:
+            if child in wrapped:
+                continue
+            new_direct_child = self._create_missing_hogs(child, parent_hog)
+            duplication.remove_child(child)
+            duplication.add_child(new_direct_child)
 
     def _assign_duplication_branch_ids(self, parent_hog: abstractgene.HOG, duplication, children: list):
         """Give every duplication branch in `children` (direct children of `parent_hog`,
@@ -655,57 +687,33 @@ class OrthoXMLParser:
                         f"TaxRange/taxid isn't a node of the species tree, or the group nesting contradicts the tree.")
 
 
-            # For each duplication
+            # Duplications whose MRCA lies strictly below hog.genome happened after hog's
+            # level, so hog needs a HOG at the MRCA level to hold them. Sibling duplications
+            # (all direct children of hog) that share an MRCA can't be separated by a
+            # duplication at that level -- one would have to enclose the other as a
+            # paralogGroup -- so they all share a single MRCA HOG instead of each getting
+            # its own (which would invent a duplication absent from the orthoxml).
+            dups_by_mrca = defaultdict(list)
             for duplication, children in child_by_duplication.items():
+                if (duplication.MRCA != hog.genome
+                        and self.taxonomy.is_child_recursive(duplication.MRCA.taxon, hog.genome.taxon)):
+                    dups_by_mrca[duplication.MRCA].append((duplication, children))
+                else:
+                    # the duplication happened right below hog's level
+                    duplication.MRCA = self.taxonomy.get_genome_from_taxnode(hog.genome.taxon)
+                    self._attach_duplication(hog, duplication, children)
 
-                # add hog at the level of the duplication MRCA if its missing
-                if duplication.MRCA != hog.genome and self.taxonomy.is_child_recursive(duplication.MRCA.taxon, hog.genome.taxon):
-                    # create the MRCA hog
-                    mrca_genome = duplication.MRCA
-                    mrca_hog_id = id_formats.make_missing_hog_id(self._id_schema, hog.hog_id, mrca_genome.taxon)
-                    mrca_hog = abstractgene.HOG(id=mrca_hog_id)
-                    setattr(mrca_hog, "_missing_in_xml", hog.genome)
-                    mrca_genome.add_gene(mrca_hog)
-
-                    # link it to the current hog as parent
-                    hog.add_child(mrca_hog)
-
-                    # add missing level down (from mrcaHOG to duplicated child)
+            for mrca_genome, dups in dups_by_mrca.items():
+                mrca_hog_id = id_formats.make_missing_hog_id(self._id_schema, hog.hog_id, mrca_genome.taxon)
+                mrca_hog = abstractgene.HOG(id=mrca_hog_id)
+                setattr(mrca_hog, "_missing_in_xml", hog.genome)
+                mrca_genome.add_gene(mrca_hog)
+                hog.add_child(mrca_hog)
+                for duplication, children in dups:
                     for child in children:
-                        # move child from hog to mrca_hog
                         hog.remove_child(child)
                         mrca_hog.add_child(child)
-
-                    # give any duplication branch lacking its own real id a proper,
-                    # distinguishing LOFT segment before filling any remaining gaps
-                    wrapped = self._assign_duplication_branch_ids(mrca_hog, duplication, children)
-                    remaining = [c for c in children if c not in wrapped]
-
-                    # add missing levels if any, grouping children that are
-                    # missing the same intermediate ancestor under one shared HOG
-                    self._resolve_missing_levels(mrca_hog, remaining)
-
-                    duplication.set_parent(mrca_hog)
-                    for x in list(duplication.children):
-                        duplication.remove_child(x)
-                    for y in list(mrca_hog.children):
-                        duplication.add_child(y)
-
-                # Otherwise simply add missing taxa between hog and duplicated child
-                else:
-                    duplication.MRCA = self.taxonomy.get_genome_from_taxnode(hog.genome.taxon)
-                    duplication.set_parent(hog)
-
-                    # give any duplication branch lacking its own real id a proper,
-                    # distinguishing LOFT segment before filling any remaining gaps
-                    wrapped = self._assign_duplication_branch_ids(hog, duplication, children)
-
-                    for child_direct in children:
-                        if child_direct in wrapped:
-                            continue
-                        new_direct_child = self._create_missing_hogs(child_direct, hog)
-                        duplication.remove_child(child_direct)
-                        duplication.add_child(new_direct_child)
+                    self._attach_duplication(mrca_hog, duplication, children)
 
             # insert any remaining missing intermediate levels, grouping children
             # that are missing the same intermediate ancestor under one shared HOG

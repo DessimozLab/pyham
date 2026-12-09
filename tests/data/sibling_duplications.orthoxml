@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<orthoXML xmlns="http://orthoXML.org/2011/" version="0.3" origin="test" originVersion="0.1">
+  <species name="W" NCBITaxId="1">
+    <database name="d" version="1">
+      <genes>
+        <gene id="F1W1" protId="F1W1"/>
+        <gene id="F2W1" protId="F2W1"/>
+        <gene id="F3W1" protId="F3W1"/>
+        <gene id="F4W1" protId="F4W1"/>
+      </genes>
+    </database>
+  </species>
+  <species name="X" NCBITaxId="2">
+    <database name="d" version="1">
+      <genes>
+        <gene id="F1X1" protId="F1X1"/>
+        <gene id="F1X2" protId="F1X2"/>
+        <gene id="F2X1" protId="F2X1"/>
+        <gene id="F2X2" protId="F2X2"/>
+        <gene id="F3X1" protId="F3X1"/>
+        <gene id="F4X1" protId="F4X1"/>
+        <gene id="F4X2" protId="F4X2"/>
+      </genes>
+    </database>
+  </species>
+  <species name="Y" NCBITaxId="3">
+    <database name="d" version="1">
+      <genes>
+        <gene id="F1Y1" protId="F1Y1"/>
+        <gene id="F1Y2" protId="F1Y2"/>
+        <gene id="F2Y1" protId="F2Y1"/>
+        <gene id="F3Y1" protId="F3Y1"/>
+        <gene id="F4Y1" protId="F4Y1"/>
+        <gene id="F4Y2" protId="F4Y2"/>
+      </genes>
+    </database>
+  </species>
+  <species name="Z" NCBITaxId="4">
+    <database name="d" version="1">
+      <genes>
+        <gene id="F1Z1" protId="F1Z1"/>
+        <gene id="F1Z2" protId="F1Z2"/>
+        <gene id="F2Z1" protId="F2Z1"/>
+        <gene id="F3Z1" protId="F3Z1"/>
+      </genes>
+    </database>
+  </species>
+  <groups>
+    <orthologGroup id="F1">
+      <geneRef id="F1W1"/>
+      <paralogGroup>
+        <geneRef id="F1X1"/>
+        <geneRef id="F1X2"/>
+      </paralogGroup>
+      <paralogGroup>
+        <orthologGroup>
+          <geneRef id="F1Y1"/>
+          <geneRef id="F1Z1"/>
+        </orthologGroup>
+        <orthologGroup>
+          <geneRef id="F1Y2"/>
+          <geneRef id="F1Z2"/>
+        </orthologGroup>
+      </paralogGroup>
+    </orthologGroup>
+    <orthologGroup id="F2">
+      <geneRef id="F2W1"/>
+      <paralogGroup>
+        <geneRef id="F2X1"/>
+        <geneRef id="F2X2"/>
+      </paralogGroup>
+      <orthologGroup>
+        <geneRef id="F2Y1"/>
+        <geneRef id="F2Z1"/>
+      </orthologGroup>
+    </orthologGroup>
+    <orthologGroup id="F3">
+      <geneRef id="F3W1"/>
+      <paralogGroup>
+        <geneRef id="F3Y1"/>
+        <geneRef id="F3Z1"/>
+      </paralogGroup>
+      <geneRef id="F3X1"/>
+    </orthologGroup>
+    <orthologGroup id="F4">
+      <geneRef id="F4W1"/>
+      <paralogGroup>
+        <geneRef id="F4X1"/>
+        <geneRef id="F4X2"/>
+      </paralogGroup>
+      <paralogGroup>
+        <geneRef id="F4Y1"/>
+        <geneRef id="F4Y2"/>
+      </paralogGroup>
+    </orthologGroup>
+  </groups>
+</orthoXML>
