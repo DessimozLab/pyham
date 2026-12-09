@@ -18,25 +18,35 @@
          </genes>
       </database>
    </species>
+   <species name="CALVIR" NCBITaxId="1">
+      <database name="QFO database " version="2020">
+         <genes>
+            <gene id="1100000001" protId="CALVIR_R00001"/>
+         </genes>
+      </database>
+   </species>
    <groups>
       <orthologGroup id="HOG_0010360_sub10023">
          <property name="TaxRange" value="Passeriformes_4a"/>
-         <orthologGroup id="HOG_0010360_sub100">
-            <property name="TaxRange" value="Pitta_sordida-Sapayoa_aenigma"/>
-               <geneRef id="1002015291"/>
-               <geneRef id="1231015675"/>
-         </orthologGroup>
-         <orthologGroup id="HOG_0010360_sub1002">
-            <property name="TaxRange" value="Pitta_sordida-Sapayoa_aenigma"/>
-            <paralogGroup>
-               <geneRef id="1231015086"/>
-               <geneRef id="1231015674"/>
-            </paralogGroup>
-            <paralogGroup>
-               <geneRef id="1002014945"/>
-               <geneRef id="1002015159"/>
-            </paralogGroup>
-         </orthologGroup>
+         <paralogGroup>
+            <orthologGroup id="HOG_0010360_sub100">
+               <property name="TaxRange" value="Pitta_sordida-Sapayoa_aenigma"/>
+                  <geneRef id="1002015291"/>
+                  <geneRef id="1231015675"/>
+            </orthologGroup>
+            <orthologGroup id="HOG_0010360_sub1002">
+               <property name="TaxRange" value="Pitta_sordida-Sapayoa_aenigma"/>
+               <paralogGroup>
+                  <geneRef id="1231015086"/>
+                  <geneRef id="1231015674"/>
+               </paralogGroup>
+               <paralogGroup>
+                  <geneRef id="1002014945"/>
+                  <geneRef id="1002015159"/>
+               </paralogGroup>
+            </orthologGroup>
+         </paralogGroup>
+         <geneRef id="1100000001"/>
       </orthologGroup>
    </groups>
 </orthoXML>
