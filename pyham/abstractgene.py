@@ -603,8 +603,11 @@ class TaxonomicConflict:
         node), kept as a separate field for forward-compatibility rather than as a
         redundant duplicate.
         | kind (:obj:`str`): "same_rank" (a child collapses onto the same level as
-        its own parent), "disjoint" (a child sits in an unrelated branch), or
-        "inverted" (the claimed level is itself a descendant of the child).
+        its own parent), "disjoint" (a child sits in an unrelated branch),
+        "inverted" (the claimed level is itself a descendant of the child), or
+        "missing_duplication" (several lineages of the HOG meet at `resolved_level`
+        as separate genes with no duplication between them; then `claim_property`
+        is "nesting" and `claim_value` is the HOG's own level).
         | offending_members (:obj:`list`): list of (label, species, detail) tuples
         describing each child that doesn't fit under the claimed level.
         | sibling_members (:obj:`list`): list of (label, species) tuples describing

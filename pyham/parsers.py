@@ -26,6 +26,8 @@ def short_level_name(genome):
 
 
 def _format_one_conflict(conflict, index=None, total=None):
+    if conflict.kind == "missing_duplication":
+        return _format_missing_duplication(conflict, index, total)
     header = f"Family {conflict.family_id} — {conflict.hog_id} claims level \"{conflict.resolved_level}\" ({conflict.claim_property})"
     if index is not None:
         header = f"[{index}/{total}] {header}"
@@ -46,6 +48,25 @@ def _format_one_conflict(conflict, index=None, total=None):
         sibling_str = "; ".join(f"{label} ({', '.join(species)})" for label, species in conflict.sibling_members)
         lines.append(f"      also at \"{conflict.resolved_level}\" in this family: {sibling_str}")
 
+    return "\n".join(lines)
+
+
+def _format_missing_duplication(conflict, index=None, total=None):
+    level = conflict.resolved_level
+    header = (f"Family {conflict.family_id} — {conflict.hog_id} at \"{conflict.claim_value}\" has separate lineages "
+              f"that meet at level \"{level}\" without a duplication between them")
+    if index is not None:
+        header = f"[{index}/{total}] {header}"
+
+    lines = [header]
+    for label, species, detail in conflict.offending_members:
+        lines.append(f"      lineage:  {label} ({', '.join(species)}) {detail}")
+    if conflict.sibling_members:
+        sibling_str = "; ".join(f"{label} ({', '.join(species)})" for label, species in conflict.sibling_members)
+        lines.append(f"      also in {conflict.hog_id}: {sibling_str}")
+    lines.append(f"      reason:   {conflict.hog_id} is one gene, so it has a single descendant gene at \"{level}\". "
+                 f"Either these lineages belong in one group at \"{level}\", or a duplication separates them "
+                 f"and they should be in a paralogGroup.")
     return "\n".join(lines)
 
 
@@ -430,6 +451,106 @@ class OrthoXMLParser:
                     shared_hog.add_child(child)
                 self._resolve_missing_levels(shared_hog, group_children)
 
+    def _report_lineage_collisions(self, hog: abstractgene.HOG, child_by_duplication: dict) -> bool:
+        """Find lineages below `hog` that meet at one level as separate genes, with no duplication
+        between them, and record each as a "missing_duplication" :obj:`abstractgene.TaxonomicConflict`.
+
+        `hog` is a single gene at its own level, so all its lineages (each non-duplicated child,
+        and each duplication up to its MRCA level) descend from that one gene: wherever they pass
+        through the same level, they must be the same gene there. That is fine at levels pyHam has
+        to insert itself (they then share one inserted HOG), but not at a level where one of them
+        is already a gene on its own -- a real group or gene of the file, or one copy of a
+        duplication. Then the file is missing a duplication, or a group should be nested inside
+        another one. Which one is up to the file's author, so this reports instead of fixing.
+
+        The members of every colliding lineage are added to `_conflicted_children`, so the
+        missing-level filling skips them. Returns True if any collision was found.
+        """
+        hog_taxon = hog.genome.taxon
+        get_path_up = self.taxonomy.get_path_up
+
+        # One entry per lineage: (members, "hard" taxa where the lineage is a distinct gene of its
+        # own, "soft" taxa it merely passes through and that pyHam would insert).
+        lineages = []
+        for child in hog.children:
+            if child.arose_by_duplication or child in self._conflicted_children:
+                continue
+            taxon = child.genome.taxon
+            if not self.taxonomy.is_child_recursive(taxon, hog_taxon):
+                continue  # not below hog at all; reported as an EvolutionaryConceptError later on
+            lineages.append(([child], {taxon}, set(get_path_up(taxon, hog_taxon))))
+        for duplication, copies in child_by_duplication.items():
+            mrca = duplication.MRCA.taxon
+            soft = set() if mrca == hog_taxon else {mrca, *get_path_up(mrca, hog_taxon)}
+            hard = set()
+            for copy in copies:
+                hard.update({copy.genome.taxon, *get_path_up(copy.genome.taxon, mrca)})
+            # copies of one duplication may share taxa among themselves: they're distinct genes
+            lineages.append((list(copies), hard, soft))
+
+        by_taxon = defaultdict(list)
+        for idx, (_, hard, soft) in enumerate(lineages):
+            for taxon in hard:
+                by_taxon[taxon].append((idx, True))
+            for taxon in soft:
+                by_taxon[taxon].append((idx, False))
+
+        # oldest level first, so a pair of lineages is reported once, where they first meet
+        collided = set()
+        for taxon in sorted(by_taxon, key=lambda t: t.props["depth"]):
+            entries = [(idx, is_hard) for idx, is_hard in by_taxon[taxon] if idx not in collided]
+            if len({idx for idx, _ in entries}) < 2 or not any(is_hard for _, is_hard in entries):
+                continue
+            involved = sorted({idx for idx, _ in entries})
+            collided.update(involved)
+            self._record_lineage_collision(hog, taxon, [lineages[idx][0] for idx in involved])
+
+        return bool(collided)
+
+    def _record_lineage_collision(self, hog: abstractgene.HOG, taxon, member_groups: list):
+        level = taxon.name
+        involved = {m for members in member_groups for m in members}
+        offending = []
+        for members in member_groups:
+            duplication = members[0].arose_by_duplication
+            if duplication:
+                labels, species = zip(*(_label_and_species(m) for m in members))
+                label = f"paralogGroup({', '.join(labels)})"
+                species = [s for per_member in species for s in per_member]
+                mrca = duplication.MRCA
+                if mrca.taxon == taxon:
+                    detail = f"a duplication right below \"{level}\", so its ancestral gene is at \"{level}\"."
+                elif self.taxonomy.is_child_recursive(mrca.taxon, taxon):
+                    detail = (f"a duplication below \"{short_level_name(mrca)}\", whose ancestral gene "
+                              f"descends through \"{level}\".")
+                else:
+                    detail = (f"a duplication below \"{short_level_name(mrca)}\", one of whose copies "
+                              f"is a gene of its own at \"{level}\".")
+            else:
+                label, species = _label_and_species(members[0])
+                own_level = short_level_name(members[0].genome)
+                if members[0].genome.taxon == taxon:
+                    detail = f"is itself at \"{level}\"."
+                else:
+                    detail = f"is at \"{own_level}\", so it descends through \"{level}\"."
+            offending.append((label, sorted(set(species)), detail))
+
+        family_id = (self.hog_stack[0].hog_id if self.hog_stack else hog.hog_id or self.current_family_id or "")
+        conflict = abstractgene.TaxonomicConflict(
+            family_id=str(family_id).split('_')[0],
+            hog_id=hog.hog_id if hog.hog_id is not None else "<no id>",
+            claim_property="nesting",
+            claim_value=short_level_name(hog.genome),
+            resolved_level=level,
+            kind="missing_duplication",
+            offending_members=offending,
+            sibling_members=[_label_and_species(c) for c in hog.children if c not in involved],
+        )
+        if self.fail_fast:
+            raise abstractgene.TaxonomicConflictError(format_taxonomic_conflicts([conflict]), [conflict])
+        self.taxonomic_conflicts.append(conflict)
+        self._conflicted_children.update(involved)
+
     def _attach_duplication(self, parent_hog: abstractgene.HOG, duplication, children: list):
         """Make `parent_hog` (at the duplication's MRCA level) the parent of `duplication`,
         and fill the missing levels between it and each copy in `children` (its direct
@@ -686,6 +807,12 @@ class OrthoXMLParser:
                         f"than itself. Usually the HOG's level was inferred from its member species because its "
                         f"TaxRange/taxid isn't a node of the species tree, or the group nesting contradicts the tree.")
 
+            # lineages that meet at a level as separate genes without a duplication between them
+            # can't be built consistently: report them and leave them out of the gap filling below
+            if self._report_lineage_collisions(hog, child_by_duplication):
+                child_by_duplication = {dup: [c for c in children if c not in self._conflicted_children]
+                                        for dup, children in child_by_duplication.items()}
+                child_by_duplication = {dup: children for dup, children in child_by_duplication.items() if children}
 
             # Duplications whose MRCA lies strictly below hog.genome happened after hog's
             # level, so hog needs a HOG at the MRCA level to hold them. Sibling duplications

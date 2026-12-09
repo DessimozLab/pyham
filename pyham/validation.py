@@ -780,11 +780,19 @@ def _trial_build(open_orthoxml, taxonomy, report):
     conflicts = target.taxonomic_conflicts
     if conflicts:
         n_families_hit = len({c.family_id for c in conflicts})
-        report.add(ERROR, "taxonomic-conflicts", f"{len(conflicts):,} HOGs in {n_families_hit:,} families state a "
-                   f"level that conflicts with the species tree.",
+        n_nesting = sum(c.kind == "missing_duplication" for c in conflicts)
+        hints = []
+        if n_nesting < len(conflicts):
+            hints.append("For HOGs whose stated level conflicts, the OrthoXML and the species tree disagree on "
+                         "where these species belong; use the species tree the HOGs were inferred with.")
+        if n_nesting:
+            hints.append("For lineages that meet without a duplication, the group nesting is inconsistent: "
+                         "nest them into one group at that level, or put them in a paralogGroup.")
+        report.add(ERROR, "taxonomic-conflicts", f"{len(conflicts):,} HOGs in {n_families_hit:,} families conflict "
+                   f"with the species tree ({n_nesting:,} of them through lineages that meet at one level without "
+                   f"a duplication).",
                    [_format_one_conflict(c) for c in conflicts],
-                   "pyHam raises TaxonomicConflictError for these. The OrthoXML and the species tree disagree on "
-                   "where these species belong; use the species tree the HOGs were inferred with.",
+                   "pyHam raises TaxonomicConflictError for these. " + " ".join(hints),
                    {"conflicts": conflicts})
 
     collapsed = target.collapsed_same_level_hogs
