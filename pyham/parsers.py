@@ -512,7 +512,7 @@ class OrthoXMLParser:
             # that same convention.
             missing_taxons = self.taxonomy.get_path_up(child.genome.taxon, parent_hog.genome.taxon)
             if not missing_taxons:
-                child.set_LOFT(branch_chain)
+                child.set_LOFT(f"{prefix}{branch_chain}")
                 continue
 
             branch_taxon = missing_taxons[-1]

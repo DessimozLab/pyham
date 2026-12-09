@@ -365,6 +365,8 @@ def test_paralog_group_zero_depth_branches_get_loft_only_labels():
     assert len(set(labels.values())) == 3, "each sibling branch should get its own label"
     for label in labels.values():
         assert '_' not in label, "a zero-depth branch label should not carry a taxid suffix"
+        # a full LOFT id like a real LOFT="HOG:1074943.1a.1a" geneRef attribute, not a bare dot-chain
+        assert label.startswith("HOG:0000001."), f"label {label} lacks the family prefix"
 
 
 def test_nested_duplication_without_ids_has_no_collisions():
