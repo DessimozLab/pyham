@@ -1,0 +1,4 @@
+# setuptools_scm adds every git-tracked file to the sdist. Keep the
+# library, tests, docs and examples; leave out repo-only files.
+prune .github
+exclude .gitignore .readthedocs.yaml help.pdf
