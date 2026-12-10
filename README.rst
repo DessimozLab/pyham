@@ -158,4 +158,9 @@ Documentation
 -------------
 The full documentation of pyHam, including the API reference, is available at https://pyham-dessimozlab.readthedocs.io.
 
+Changelog
+---------
+The changes in each release are listed in
+`CHANGELOG.md <https://github.com/DessimozLab/pyham/blob/master/CHANGELOG.md>`_.
+
 
