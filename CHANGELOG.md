@@ -3,7 +3,13 @@
 All notable changes to pyHam are listed here, newest first. Release notes for 2.0.0 and later are also
 published on the [GitHub releases page](https://github.com/DessimozLab/pyham/releases).
 
-## Unreleased
+## 2.1.0 (2026-12-10)
+
+This release makes pyHam stricter and more accurate when a HOG's lineages pass through the same
+taxonomic level. pyHam now reports a missing duplication instead of resolving it silently, so some files
+that loaded with 2.0.x will now raise a `TaxonomicConflictError`. It also fixes how pyHam inserts the
+levels an OrthoXML file skips around duplications. As a result, the HOGs, duplications and backfilled
+`hog_id`s it builds for such files can differ from 2.0.x.
 
 ### Changes
 
